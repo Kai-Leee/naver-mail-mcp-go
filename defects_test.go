@@ -260,3 +260,16 @@ func TestBrokenMultipartSaysSo(t *testing.T) {
 		t.Fatal(whole.Notice)
 	}
 }
+
+// Both shapes were seen in real mail.
+func TestQWordKeepsTrailingSpace(t *testing.T) {
+	if got := decodeHeader("=?UTF-8?Q?a_?= =?UTF-8?Q?b ?= =?UTF-8?Q?c?="); got != "a b c" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestDateWithColonInOffset(t *testing.T) {
+	if got := parseDate("Wed, 23 Dec 2026 09:46:19 +09:00"); got != "2026-12-23T09:46:19+09:00" {
+		t.Errorf("got %q", got)
+	}
+}

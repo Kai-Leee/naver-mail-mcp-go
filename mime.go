@@ -118,6 +118,9 @@ func decodeBytes(data []byte, charset string) string {
 
 var encodedWord = regexp.MustCompile(`=\?([^?\s]+?)\?([qQbB])\?(.*?)\?=`)
 
+// Spaces are escaped because the quoted-printable reader drops trailing ones.
+var qSpaces = strings.NewReplacer("_", "=20", " ", "=20")
+
 // decodeHeader decodes RFC 2047 words. Adjacent words of one charset are joined
 // before decoding, because senders split Korean characters across words.
 func decodeHeader(value string) string {
@@ -141,7 +144,7 @@ func decodeHeader(value string) string {
 		if strings.EqualFold(encoding, "b") {
 			data = decodeBase64([]byte(body))
 		} else {
-			data = decodeQP([]byte(strings.ReplaceAll(body, "_", " ")))
+			data = decodeQP([]byte(qSpaces.Replace(body)))
 		}
 		if pending == nil || strings.TrimSpace(between) != "" {
 			flush()
@@ -221,12 +224,15 @@ func parseHeader(raw []byte) textproto.MIMEHeader {
 	return header
 }
 
+// Some senders write the zone as +09:00, which RFC 5322 does not allow.
+var colonOffset = regexp.MustCompile(`([+-]\d{2}):(\d{2})\s*$`)
+
 // parseDate returns ISO 8601 like Python's isoformat, or "".
 func parseDate(value string) string {
 	if value == "" {
 		return ""
 	}
-	t, err := mail.ParseDate(value)
+	t, err := mail.ParseDate(colonOffset.ReplaceAllString(value, "$1$2"))
 	if err != nil {
 		return ""
 	}
