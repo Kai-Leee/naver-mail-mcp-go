@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"slices"
 	"strings"
 	"sync"
@@ -387,8 +388,12 @@ func (s *session) summaries(folder string, uidValidity uint32, uids []imap.UID) 
 }
 
 // isContentError is true for a response that is malformed or too large, not for
-// network failures.
+// network failures. The library closes the connection when it cannot parse a
+// response; a command still being sent then sees only net.ErrClosed.
 func isContentError(err error) bool {
+	if errors.Is(err, net.ErrClosed) {
+		return true
+	}
 	text := err.Error()
 	if strings.Contains(text, "timeout") || strings.Contains(text, "connection") || strings.Contains(text, "broken pipe") {
 		return false

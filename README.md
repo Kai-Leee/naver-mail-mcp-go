@@ -17,7 +17,7 @@ macOS와 Linux를 지원합니다(Apple Silicon·Intel, amd64·arm64). Windows�
 ### 1. 네이버 설정
 
 1. 네이버 로그인에 2단계 인증을 켜고 **애플리케이션 비밀번호**를 만듭니다. 평소 쓰는 로그인 비밀번호로는 접속할 수 없습니다.
-2. 네이버 메일의 환경설정에서 **IMAP/SMTP 사용**을 켭니다. ([네이버 공지](https://help.naver.com/notice/noticeView.help?noticeNo=14755&serviceNo=5597&page=1&lang=ko), [도움말](https://help.naver.com/service/30029/contents/21344?lang=ko))
+2. 네이버 메일의 환경설정에서 **IMAP/SMTP 사용**을 켭니다. ([네이버 도움말](https://help.naver.com/service/30029/contents/21344?lang=ko))
 
 ### 2. 실행 파일 받기
 
@@ -32,9 +32,13 @@ install -m 755 naver-mail-mcp-go-darwin-arm64 ~/.local/bin/naver-mail-mcp-go
 
 macOS 실행 파일은 Apple 공증을 받지 않았습니다. 브라우저로 받으면 실행이 차단될 수 있으니 위 방법을 쓰거나 직접 빌드하세요.
 
-### 3. 비밀번호 보관 (macOS)
+Linux에서는 `shasum -a 256` 대신 `sha256sum`을 쓰면 됩니다.
 
-비밀번호를 설정 파일에 그대로 적지 않도록 키체인에 넣습니다. 명령을 실행하면 비밀번호를 물어봅니다.
+### 3. 비밀번호 보관
+
+비밀번호를 Claude나 Codex 설정 파일에 적지 않도록 따로 보관하고, 실행 스크립트가 꺼내 쓰게 합니다.
+
+**macOS:** 키체인에 넣습니다. 명령을 실행하면 비밀번호를 물어봅니다.
 
 ```sh
 security add-generic-password -s naver-mail-mcp -a 내아이디@naver.com -w
@@ -50,21 +54,54 @@ export NAVER_EMAIL_PASSWORD
 exec "$HOME/.local/bin/naver-mail-mcp-go"
 ```
 
+**Linux:** 본인만 읽을 수 있는 파일에 넣습니다. 암호화되지는 않으므로 혼자 쓰는 컴퓨터에서만 쓰세요. 아래 명령을 실행한 뒤 비밀번호를 입력하고 Enter를 누릅니다.
+
+```sh
+mkdir -p ~/.config/naver-mail-mcp
+(umask 077; read -r password; printf '%s' "$password" > ~/.config/naver-mail-mcp/password)
+```
+
+실행 스크립트는 위와 같고, `NAVER_EMAIL_PASSWORD=` 줄만 바꿉니다.
+
+```sh
+NAVER_EMAIL_PASSWORD="$(cat "$HOME/.config/naver-mail-mcp/password")" || exit 1
+```
+
 ### 4. 등록
+
+읽기 도구와 정리 도구는 따로 등록합니다. 메일을 읽기만 할 거라면 첫 줄만 실행하세요.
 
 Claude Code:
 
 ```sh
 claude mcp add -s user naver-mail -- "$HOME/.local/bin/naver-mail-mcp.sh"
-```
-
-정리 도구는 읽기 도구와 따로 등록합니다.
-
-```sh
 claude mcp add -s user naver-mail-organize -e NAVER_MAIL_ORGANIZE=1 -- "$HOME/.local/bin/naver-mail-mcp.sh"
 ```
 
+Codex:
+
+```sh
+codex mcp add naver-mail -- "$HOME/.local/bin/naver-mail-mcp.sh"
+codex mcp add naver-mail-organize --env NAVER_MAIL_ORGANIZE=1 -- "$HOME/.local/bin/naver-mail-mcp.sh"
+```
+
 다른 MCP 클라이언트에는 같은 스크립트의 절대 경로를 `command`로 등록하세요.
+
+### 5. 확인
+
+새 대화를 열고 "네이버 메일 폴더 목록을 보여줘"라고 해 보세요. 폴더 이름이 나오면 끝입니다. Claude Code는 이미 신뢰한 폴더에서 `claude mcp list`를 실행해 `Connected`로도 확인할 수 있지만, 이 표시는 서버가 켜졌다는 뜻이고 로그인까지 확인한 것은 아닙니다.
+
+### 업데이트와 삭제
+
+업데이트는 2번을 다시 실행한 뒤 대화를 새로 여는 것으로 끝납니다. 삭제하려면 아래처럼 등록을 지우고, `~/.local/bin`의 두 파일과 보관한 비밀번호를 지웁니다.
+
+```sh
+claude mcp remove -s user naver-mail
+claude mcp remove -s user naver-mail-organize
+codex mcp remove naver-mail
+codex mcp remove naver-mail-organize
+security delete-generic-password -s naver-mail-mcp
+```
 
 ## 사용 예
 
@@ -98,6 +135,15 @@ claude mcp add -s user naver-mail-organize -e NAVER_MAIL_ORGANIZE=1 -- "$HOME/.l
 | `NAVER_MAIL_ORGANIZE` | 값이 정확히 `1`이면 정리 모드 |
 | `NAVER_MAIL_SAVE_DIR` | `save_emails` 저장 위치(절대 경로) |
 | `ORGANIZE_LOG_DIR` | 정리 작업 TSV 로그 위치(기본 `~/.local/state/naver-mail-mcp`) |
+
+## 문제 해결
+
+| 증상 | 확인할 것 |
+|---|---|
+| 로그인 실패 | 애플리케이션 비밀번호가 맞는지, 네이버 메일에서 IMAP이 "사용함"인지 확인 |
+| 전에는 됐는데 갑자기 로그인 실패 | 네이버가 IMAP을 껐을 수 있음(아래 "알려진 한계") |
+| `certificate signed by unknown authority` | 컨테이너 등에 루트 인증서가 없는 경우. `ca-certificates` 패키지 설치 |
+| 도구가 안 보임 | 등록한 뒤 대화를 새로 열었는지, 스크립트에 실행 권한(`chmod 700`)이 있는지 확인 |
 
 ## 성능
 
