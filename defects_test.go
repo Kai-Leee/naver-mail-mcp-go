@@ -322,3 +322,36 @@ func TestConcurrentSavesKeepOneCopy(t *testing.T) {
 		t.Fatalf("%d folders, %v", len(entries), statuses)
 	}
 }
+
+func TestThreadOrderUsesRealTime(t *testing.T) {
+	emails := []*Email{{UID: "none"}, {UID: "second", Date: "2026-12-23T02:00:00+00:00"}, {UID: "first", Date: "2026-12-23T10:00:00+09:00"}, {UID: "zoneless", Date: "2026-12-23T03:00:00"}}
+	sortByTime(emails)
+	var got []string
+	for _, e := range emails {
+		got = append(got, e.UID)
+	}
+	if !slices.Equal(got, []string{"first", "second", "zoneless", "none"}) {
+		t.Fatal(got)
+	}
+}
+
+// go-imap issues 803 and 741: it cannot parse these, but other messages must still be listed.
+func TestUnparsableStructureAffectsOneMessage(t *testing.T) {
+	for _, structure := range []string{
+		"(" + plainStructure + ` "mixed" ("boundary" NIL) NIL NIL NIL)`,
+		"(" + plainStructure + `("message" "global" NIL NIL NIL "8bit" 9 NIL ("attachment" NIL) NIL NIL) "mixed" ("boundary" "b") NIL NIL NIL)`,
+	} {
+		mails := inbox(3)
+		mails[2].structure = structure
+		startFake(t, mails)
+		got, err := searchEmails(search())
+		if err != nil || len(got.Emails) != 3 {
+			t.Fatalf("%.60s: %+v %v", structure, got, err)
+		}
+		for _, m := range got.Emails {
+			if (m.HasAttachments == nil) != (m.UID == "2") {
+				t.Errorf("%.60s: uid %s has_attachments %v", structure, m.UID, m.HasAttachments)
+			}
+		}
+	}
+}

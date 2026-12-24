@@ -8,6 +8,8 @@ Claude 같은 AI 도구에서 네이버 메일을 검색하고, 읽고, 저장�
 
 메일 작성과 발송(`create_draft`, `send_email`)은 지원하지 않습니다.
 
+> **원본 프로젝트:** 이 서버는 [chanmuzi](https://github.com/chanmuzi) 님이 Python으로 만든 [naver-mail-mcp](https://github.com/chanmuzi/naver-mail-mcp)(MIT)에서 출발했습니다. 네이버 IMAP 연동 방식과 읽기 도구의 구성을 가져와 Go로 다시 작성했고, 정리 도구, 본문 저장, 동시 조회를 더했습니다. 원본 저자가 이 프로젝트를 보증하거나 관리하는 것은 아닙니다.
+
 ## 설치
 
 macOS와 Linux를 지원합니다(Apple Silicon·Intel, amd64·arm64). Windows는 지원하지 않습니다.
@@ -15,7 +17,7 @@ macOS와 Linux를 지원합니다(Apple Silicon·Intel, amd64·arm64). Windows�
 ### 1. 네이버 설정
 
 1. 네이버 로그인에 2단계 인증을 켜고 **애플리케이션 비밀번호**를 만듭니다. 평소 쓰는 로그인 비밀번호로는 접속할 수 없습니다.
-2. 네이버 메일의 환경설정에서 **IMAP/SMTP 사용**을 켭니다. ([네이버 도움말](https://help.naver.com/service/30029/contents/21344?lang=ko))
+2. 네이버 메일의 환경설정에서 **IMAP/SMTP 사용**을 켭니다. ([네이버 공지](https://help.naver.com/notice/noticeView.help?noticeNo=14755&serviceNo=5597&page=1&lang=ko), [도움말](https://help.naver.com/service/30029/contents/21344?lang=ko))
 
 ### 2. 실행 파일 받기
 
@@ -124,6 +126,8 @@ go vet ./... && go test -race ./...
 
 - IMAP 라이브러리 [`go-imap`](https://github.com/emersion/go-imap) v2는 아직 베타입니다. 버전을 고정해 씁니다.
 - 휴지통 이동과 폴더 생성은 가짜 서버로만 시험했습니다. 조회, 저장, 읽음 표시, 이동은 실제 네이버 메일함에서 확인했습니다.
+- 기본 50MiB를 넘는 메일은 본문이 짧아도 읽을 수 없습니다. `NAVER_MAIL_MAX_MESSAGE_MB`로 늘릴 수 있습니다.
+- 네이버는 IMAP을 90일 넘게 쓰지 않거나, 90일 동안 비정상적인 로그인 시도가 이어지면 IMAP 설정을 "사용 안 함"으로 바꿉니다. 갑자기 로그인에 실패하면 메일 환경설정부터 확인하세요. ([네이버 공지](https://help.naver.com/notice/noticeView.help?noticeNo=14755&serviceNo=5597&page=1&lang=ko), [도움말](https://help.naver.com/service/30029/contents/21344?lang=ko))
 - 네이버 메일은 JMAP이나 공개 메일 API를 제공하지 않아 IMAP을 씁니다(2026년 12월 확인).
 
 ## Python 판과의 차이
@@ -138,6 +142,18 @@ go vet ./... && go test -race ./...
 - 도구에 `readOnlyHint`/`destructiveHint` 주석이 있습니다. 정의되지 않은 인자는 거부합니다.
 - 날짜에 `KST` 같은 이름만 있는 시간대는 해석하지 못해 빈 문자열이 될 수 있습니다.
 
+## 버전
+
+[유의적 버전](https://semver.org/lang/ko/)을 따릅니다. `1.0.0` 전에는 도구 이름, 인자, 응답 형식이 바뀔 수 있습니다.
+
+- `0.1.x`: 오류와 보안 수정
+- `0.x.0`: 기능 추가, 또는 기존 사용 방법이 달라지는 변경
+- `1.0.0`: 도구 이름과 응답 형식을 안정적으로 유지할 수 있을 때
+
+이미 배포한 태그는 옮기거나 다시 쓰지 않습니다.
+
 ## 출처와 라이선스
 
-[chanmuzi/naver-mail-mcp](https://github.com/chanmuzi/naver-mail-mcp)(MIT)를 바탕으로 Go로 다시 작성했습니다. MIT 라이선스이며 원저작자 표시는 [LICENSE](LICENSE)에 있습니다. 네이버와 관련 없는 비공식 프로젝트입니다.
+- 원본: [chanmuzi/naver-mail-mcp](https://github.com/chanmuzi/naver-mail-mcp), Copyright (c) 2026 chanmuzi, MIT
+- 이 프로젝트도 MIT 라이선스이며, 원본의 저작권 표시와 라이선스 전문을 [LICENSE](LICENSE)에 그대로 두었습니다.
+- 네이버와 관련 없는 비공식 프로젝트입니다.

@@ -562,6 +562,21 @@ func downloadAttachment(uidText, partNumber, folder string) (*AttachmentContent,
 	return nil, fmt.Errorf("Attachment part '%s' not found in email UID '%d'. Check the part_number from read_email attachment metadata.", partNumber, uid)
 }
 
+// sortByTime puts emails in chronological order across time zones; undated ones go last.
+func sortByTime(emails []*Email) {
+	when := func(e *Email) time.Time {
+		t, err := time.Parse(time.RFC3339, e.Date)
+		if err != nil { // no zone was given: read it as UTC
+			t, err = time.Parse("2006-01-02T15:04:05", e.Date)
+		}
+		if err != nil {
+			t = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
+		}
+		return t
+	}
+	slices.SortStableFunc(emails, func(a, b *Email) int { return when(a).Compare(when(b)) })
+}
+
 func readThread(messageID, folder string) ([]*Email, error) {
 	messageID, err := normalizeMessageID(messageID)
 	if err != nil {
@@ -653,7 +668,7 @@ func readThread(messageID, folder string) ([]*Email, error) {
 		}
 		emails = append(emails, mail)
 	}
-	slices.SortStableFunc(emails, func(a, b *Email) int { return strings.Compare(a.Date, b.Date) })
+	sortByTime(emails)
 	return emails, nil
 }
 
