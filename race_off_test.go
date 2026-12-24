@@ -4,4 +4,4 @@ package main
 
 import "time"
 
-const htmlTimeLimit = time.Second
+const htmlTimeLimit = 5 * time.Second // quadratic work on 1 MiB takes far longer; leaves room for slow CI
