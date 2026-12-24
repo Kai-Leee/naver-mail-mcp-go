@@ -128,6 +128,14 @@ func addFiles(result map[string]any, directory string) {
 	result["files"] = files
 }
 
+// matches also accepts markers written before they recorded an account.
+func (m marker) matches(identity savedIdentity) bool {
+	if m.Account == "" {
+		m.Account = identity.Account
+	}
+	return m.savedIdentity == identity
+}
+
 func findSaved(root string, identity savedIdentity, includeAttachments bool) (string, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -145,7 +153,7 @@ func findSaved(root string, identity savedIdentity, includeAttachments bool) (st
 		var m marker
 		err = json.NewDecoder(file).Decode(&m)
 		file.Close()
-		if err == nil && m.Attachments != nil && m.savedIdentity == identity && (*m.Attachments || !includeAttachments) {
+		if err == nil && m.Attachments != nil && m.matches(identity) && (*m.Attachments || !includeAttachments) {
 			return path, nil
 		}
 	}

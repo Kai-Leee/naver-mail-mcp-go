@@ -273,3 +273,16 @@ func TestDateWithColonInOffset(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestMarkerWithoutAccountStillCounts(t *testing.T) {
+	id := savedIdentity{Account: "a", Folder: "INBOX", UIDValidity: "1", UID: "2"}
+	old := id
+	old.Account = ""
+	if !(marker{savedIdentity: old}).matches(id) {
+		t.Error("a marker from before accounts were recorded must match")
+	}
+	old.Account = "b"
+	if (marker{savedIdentity: old}).matches(id) {
+		t.Error("another account's marker must not match")
+	}
+}

@@ -1,4 +1,4 @@
-module naver-mail-go
+module github.com/Kai-Leee/naver-mail-mcp-go
 
 go 1.27.3
 

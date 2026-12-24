@@ -1,4 +1,4 @@
-# naver-mail-go
+# naver-mail-mcp-go
 
 네이버 메일 MCP 서버(stdio, IMAP)의 Go 구현입니다. Python 판 `naver-mail-mcp`를 다시 작성했고, 검색과 미리보기를 병렬·일괄 FETCH로 처리합니다.
 
@@ -34,11 +34,13 @@
 ## 빌드와 테스트
 
 ```sh
-go build -o naver-mail-go .
+go build -trimpath -o naver-mail-mcp-go .
 go vet ./... && go test -race ./...
 ```
 
-Go 1.27.3 표준 라이브러리에는 govulncheck가 보고하는 취약점이 있으므로, 배포용 바이너리는 1.27.5 이상으로 빌드하세요(`GOTOOLCHAIN=go1.27.5 go build ...`).
+`go.mod`가 Go 1.27.5를 지정하므로 더 낮은 버전이 깔려 있으면 자동으로 받아 씁니다. macOS와 Linux만 지원합니다(Windows는 빌드되지 않음).
+
+배포: `v0.1.0`처럼 태그를 올리면 GitHub Actions가 테스트와 취약점 검사를 거쳐 바이너리 4종과 `SHA256SUMS`를 릴리스에 올립니다. 로컬에서는 `./build.sh`로 같은 파일을 만듭니다. macOS 바이너리는 Apple 공증을 받지 않았으므로, 브라우저로 받으면 실행이 차단될 수 있습니다.
 
 테스트는 로컬 가짜 IMAP 서버만 씁니다. 실제 계정이 필요 없습니다.
 
@@ -52,7 +54,7 @@ MCP 클라이언트에는 빌드한 바이너리의 절대 경로를 `command`�
 - 첨부 파일 안의 메일(`message/rfc822` 포함) 본문은 바깥 메일 본문으로 쓰지 않습니다.
 - 선언된 charset은 허용 목록(UTF-8, EUC-KR/CP949, ISO-2022-KR, ISO-8859, Windows-125x, 주요 일본어·중국어 등)만 씁니다.
 - 목록의 제목·보낸 사람은 1,000자에서, 헤더 조회는 64 KiB에서 자릅니다. 해석할 수 없는 BODYSTRUCTURE는 그 메일만 `has_attachments: null`입니다.
-- `save_emails`: 메일당 첨부 200개, 호출당 500 MiB 상한. 반환하는 `files`는 50개까지이며 넘으면 `file_count`가 붙습니다. 저장 표시에 계정 해시가 들어가므로 Python 판이 저장한 폴더는 다시 저장합니다. `attachment_N` 이름의 N은 `part_number`입니다.
+- `save_emails`: 메일당 첨부 200개, 호출당 500 MiB 상한. 반환하는 `files`는 50개까지이며 넘으면 `file_count`가 붙습니다. 저장 표시의 형식은 Python 판과 같아서, 이미 저장한 메일은 다시 저장하지 않습니다. `attachment_N` 이름의 N은 `part_number`입니다.
 - 도구에 `readOnlyHint`/`destructiveHint` 주석이 있습니다. 정의되지 않은 인자는 거부합니다.
 - 날짜에 `KST` 같은 이름만 있는 시간대는 해석하지 못해 빈 문자열이 될 수 있습니다.
 
