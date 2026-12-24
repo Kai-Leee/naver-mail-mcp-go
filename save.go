@@ -9,8 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
-	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -50,9 +50,23 @@ func safeName(name, fallback string, maxBytes int) string {
 		stem = stem[:limit]
 	}
 	if out := strings.Trim(stem+suffix, " ."); out != "" {
+		if windowsNames {
+			return windowsName(out)
+		}
 		return out
 	}
 	return fallback
+}
+
+var reservedName = regexp.MustCompile(`(?i)^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[0-9¹²³]) *(\.|$)`)
+
+// windowsName replaces characters Windows rejects and defuses device names such as NUL.txt.
+func windowsName(name string) string {
+	name = strings.NewReplacer("<", "_", ">", "_", `"`, "_", "|", "_", "?", "_", "*", "_").Replace(name)
+	if reservedName.MatchString(name) {
+		return "_" + name
+	}
+	return name
 }
 
 // writeNew creates a new file, adding _2, _3, ... instead of ever overwriting.
@@ -64,7 +78,7 @@ var writeNew = func(directory, name string, data []byte) error {
 		if number > 1 {
 			candidate = fmt.Sprintf("%s_%d%s", stem, number, suffix)
 		}
-		file, err := os.OpenFile(filepath.Join(directory, candidate), os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
+		file, err := openNoFollow(filepath.Join(directory, candidate), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if errors.Is(err, fs.ErrExist) {
 			continue
 		} else if err != nil {
@@ -146,7 +160,7 @@ func findSaved(root string, identity savedIdentity, includeAttachments bool) (st
 			continue
 		}
 		path := filepath.Join(root, entry.Name())
-		file, err := os.OpenFile(filepath.Join(path, savedMarker), os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		file, err := openNoFollow(filepath.Join(path, savedMarker), os.O_RDONLY, 0)
 		if err != nil {
 			continue
 		}
@@ -285,26 +299,6 @@ func (s *session) saveOne(root string, identity savedIdentity, includeAttachment
 	result = map[string]any{"uid": identity.UID, "status": "saved", "path": final, "warnings": warnings}
 	addFiles(result, final)
 	return result, nil
-}
-
-// lockDirectory makes other saves wait, including those of other server processes,
-// so that two of them cannot both find a message missing and save it twice.
-func lockDirectory(path string) (unlock func() error, err error) {
-	directory, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	for {
-		err = syscall.Flock(int(directory.Fd()), syscall.LOCK_EX)
-		if err != syscall.EINTR {
-			break
-		}
-	}
-	if err != nil {
-		directory.Close()
-		return nil, fmt.Errorf("Cannot lock the save directory: %w", err)
-	}
-	return directory.Close, nil
 }
 
 func saveEmails(values []string, folder string, includeAttachments bool) (map[string]any, error) {

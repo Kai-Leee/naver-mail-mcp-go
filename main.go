@@ -96,7 +96,7 @@ func deref(value *string) string {
 
 // redact keeps the password out of anything sent back to the client.
 func redact(err error) error {
-	if password := os.Getenv("NAVER_EMAIL_PASSWORD"); password != "" && strings.Contains(err.Error(), password) {
+	if _, password, _ := credentials(); password != "" && strings.Contains(err.Error(), password) {
 		return errors.New(strings.ReplaceAll(err.Error(), password, "***"))
 	}
 	return err

@@ -175,12 +175,13 @@ func TestSaveCaps(t *testing.T) {
 func TestDefaultLogDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	t.Setenv(logDirEnv, "")
 	if err := writeLog(logRow{action: "x"}); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(filepath.Join(home, ".local/state/naver-mail-mcp"))
-	if err != nil || info.Mode().Perm() != 0o700 {
+	if err != nil || !windowsNames && info.Mode().Perm() != 0o700 {
 		t.Fatal(info, err)
 	}
 }
@@ -352,6 +353,17 @@ func TestUnparsableStructureAffectsOneMessage(t *testing.T) {
 			if (m.HasAttachments == nil) != (m.UID == "2") {
 				t.Errorf("%.60s: uid %s has_attachments %v", structure, m.UID, m.HasAttachments)
 			}
+		}
+	}
+}
+
+func TestWindowsName(t *testing.T) {
+	for name, want := range map[string]string{
+		"NUL": "_NUL", "con.txt": "_con.txt", "COM1 .log": "_COM1 .log", "lpt9.tar.gz": "_lpt9.tar.gz",
+		"CONSOLE.txt": "CONSOLE.txt", "COM10.txt": "COM10.txt", `a<b>"c"|d?*.pdf`: "a_b__c__d__.pdf", "보고서.pdf": "보고서.pdf",
+	} {
+		if got := windowsName(name); got != want {
+			t.Errorf("%q: %q, want %q", name, got, want)
 		}
 	}
 }

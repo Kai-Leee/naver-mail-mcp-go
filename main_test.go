@@ -467,7 +467,7 @@ func TestOrganizeMoveAndLog(t *testing.T) {
 		cells := strings.Split(line, "\t")
 		results = append(results, cells[7])
 	}
-	if info, _ := os.Stat(logs[0]); info.Mode().Perm() != 0o600 || !slices.Equal(results, []string{"intent", "intent", "ok", "ok"}) {
+	if info, _ := os.Stat(logs[0]); !windowsNames && info.Mode().Perm() != 0o600 || !slices.Equal(results, []string{"intent", "intent", "ok", "ok"}) {
 		t.Fatal(results)
 	}
 }
@@ -694,11 +694,11 @@ func TestSave(t *testing.T) {
 		if d.IsDir() {
 			want = 0o700
 		}
-		if info.Mode().Perm() != want {
+		if !windowsNames && info.Mode().Perm() != want { // Windows has ACLs instead
 			t.Errorf("%s: %v", path, info.Mode())
 		}
 		rel, _ := filepath.Rel(directory, path)
-		names = append(names, rel)
+		names = append(names, filepath.ToSlash(rel))
 		return nil
 	})
 	slices.Sort(names)

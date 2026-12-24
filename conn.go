@@ -167,6 +167,11 @@ func (s *session) close() {
 
 func credentials() (string, string, error) {
 	user, password := os.Getenv("NAVER_EMAIL_ADDRESS"), os.Getenv("NAVER_EMAIL_PASSWORD")
+	if password == "" {
+		if storedUser, stored := storedCredentials(); user == "" || strings.EqualFold(user, storedUser) {
+			user, password = storedUser, stored
+		}
+	}
 	if user == "" || password == "" {
 		return "", "", errors.New("Missing required environment variables: NAVER_EMAIL_ADDRESS and NAVER_EMAIL_PASSWORD must be set.")
 	}
