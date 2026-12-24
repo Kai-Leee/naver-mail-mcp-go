@@ -1,8 +1,74 @@
 # naver-mail-mcp-go
 
-네이버 메일 MCP 서버(stdio, IMAP)의 Go 구현입니다. Python 판 `naver-mail-mcp`를 다시 작성했고, 검색과 미리보기를 병렬·일괄 FETCH로 처리합니다.
+Claude 같은 AI 도구에서 네이버 메일을 검색하고, 읽고, 저장하고, 정리하는 MCP 서버입니다. 실행 파일 하나로 동작하며 Python이나 Node.js가 필요 없습니다.
 
-**메일 작성·발송 기능(`create_draft`, `send_email`)은 없습니다.** SMTP 코드 자체가 없습니다.
+- **빠른 조회:** 최대 4개 접속으로 동시에 가져옵니다.
+- **안전한 정리:** 이동, 휴지통, 읽음 표시는 미리보기를 거쳐야 실행됩니다. 영구 삭제 기능은 없습니다.
+- **읽어도 그대로:** 메일을 읽거나 저장해도 읽음 상태가 바뀌지 않습니다.
+
+메일 작성과 발송(`create_draft`, `send_email`)은 지원하지 않습니다.
+
+## 설치
+
+macOS와 Linux를 지원합니다(Apple Silicon·Intel, amd64·arm64). Windows는 지원하지 않습니다.
+
+### 1. 네이버 설정
+
+1. 네이버 로그인에 2단계 인증을 켜고 **애플리케이션 비밀번호**를 만듭니다. 평소 쓰는 로그인 비밀번호로는 접속할 수 없습니다.
+2. 네이버 메일의 환경설정에서 **IMAP/SMTP 사용**을 켭니다. ([네이버 도움말](https://help.naver.com/service/30029/contents/21344?lang=ko))
+
+### 2. 실행 파일 받기
+
+[GitHub CLI](https://cli.github.com)로 받는 예시입니다. Apple Silicon Mac 기준이며, 다른 환경은 `darwin-arm64`를 `darwin-amd64`, `linux-amd64`, `linux-arm64`로 바꾸세요.
+
+```sh
+gh release download --repo Kai-Leee/naver-mail-mcp-go --pattern '*darwin-arm64' --pattern SHA256SUMS
+shasum -a 256 --check --ignore-missing SHA256SUMS
+mkdir -p ~/.local/bin
+install -m 755 naver-mail-mcp-go-darwin-arm64 ~/.local/bin/naver-mail-mcp-go
+```
+
+macOS 실행 파일은 Apple 공증을 받지 않았습니다. 브라우저로 받으면 실행이 차단될 수 있으니 위 방법을 쓰거나 직접 빌드하세요.
+
+### 3. 비밀번호 보관 (macOS)
+
+비밀번호를 설정 파일에 그대로 적지 않도록 키체인에 넣습니다. 명령을 실행하면 비밀번호를 물어봅니다.
+
+```sh
+security add-generic-password -s naver-mail-mcp -a 내아이디@naver.com -w
+```
+
+`~/.local/bin/naver-mail-mcp.sh` 파일을 만들고 `chmod 700`으로 권한을 줄입니다.
+
+```sh
+#!/bin/sh
+export NAVER_EMAIL_ADDRESS='내아이디@naver.com'
+NAVER_EMAIL_PASSWORD="$(security find-generic-password -s naver-mail-mcp -a "$NAVER_EMAIL_ADDRESS" -w)" || exit 1
+export NAVER_EMAIL_PASSWORD
+exec "$HOME/.local/bin/naver-mail-mcp-go"
+```
+
+### 4. 등록
+
+Claude Code:
+
+```sh
+claude mcp add -s user naver-mail -- "$HOME/.local/bin/naver-mail-mcp.sh"
+```
+
+정리 도구는 읽기 도구와 따로 등록합니다.
+
+```sh
+claude mcp add -s user naver-mail-organize -e NAVER_MAIL_ORGANIZE=1 -- "$HOME/.local/bin/naver-mail-mcp.sh"
+```
+
+다른 MCP 클라이언트에는 같은 스크립트의 절대 경로를 `command`로 등록하세요.
+
+## 사용 예
+
+- "프로모션 폴더에서 안 읽은 메일을 보여줘"
+- "이번 달 카드 명세서 메일을 첨부까지 저장해줘"(`NAVER_MAIL_SAVE_DIR` 필요)
+- "이 광고 메일들을 휴지통으로 옮기기 전에 미리보기로 보여줘"
 
 ## 도구
 
@@ -12,7 +78,7 @@
 | `NAVER_MAIL_SAVE_DIR` 설정 | 위 + `save_emails` |
 | `NAVER_MAIL_ORGANIZE=1` | `list_folders` `search_emails` `create_folder` `move_emails` `trash_emails` `mark_read` |
 
-읽기는 `EXAMINE`과 `BODY.PEEK`만 써서 읽음 상태를 바꾸지 않습니다. 영구 삭제 도구는 없고, UID 없는 `EXPUNGE`와 `CLOSE`를 보내지 않습니다.
+읽기는 `EXAMINE`과 `BODY.PEEK`만 쓰고, UID 없는 `EXPUNGE`와 `CLOSE`는 보내지 않습니다.
 
 ## 보안 주의
 
@@ -31,20 +97,34 @@
 | `NAVER_MAIL_SAVE_DIR` | `save_emails` 저장 위치(절대 경로) |
 | `ORGANIZE_LOG_DIR` | 정리 작업 TSV 로그 위치(기본 `~/.local/state/naver-mail-mcp`) |
 
-## 빌드와 테스트
+## 성능
+
+2026년 12월 24일에 Apple Silicon Mac 한 대에서 실제 네이버 메일함으로 쟀습니다. 네트워크와 서버 상태에 따라 달라집니다.
+
+| | 기존 Python 서버(보안 수정본) | 이 서버 |
+|---|---|---|
+| 메일 100통 목록 조회 | 10.8~13.2초 | 1.8~2.1초 |
+| 켜지는 시간(5회 중간값) | 398ms | 14ms |
+| 대기 중 메모리 | 57MB | 15MB |
+
+조회 속도의 차이는 언어보다 동시 접속에서 나옵니다. Python도 접속 4개로 요청하면 비슷한 속도가 나왔습니다.
+
+## 빌드, 테스트, 배포
 
 ```sh
 go build -trimpath -o naver-mail-mcp-go .
 go vet ./... && go test -race ./...
 ```
 
-`go.mod`가 Go 1.27.5를 지정하므로 더 낮은 버전이 깔려 있으면 자동으로 받아 씁니다. macOS와 Linux만 지원합니다(Windows는 빌드되지 않음).
+`go.mod`가 Go 1.27.5를 지정하므로, 더 낮은 버전이 깔려 있으면 자동으로 받아 씁니다. 테스트는 로컬 가짜 IMAP 서버만 써서 실제 계정이 필요 없습니다.
 
-배포: `v0.1.0`처럼 태그를 올리면 GitHub Actions가 테스트와 취약점 검사를 거쳐 바이너리 4종과 `SHA256SUMS`를 릴리스에 올립니다. 로컬에서는 `./build.sh`로 같은 파일을 만듭니다. macOS 바이너리는 Apple 공증을 받지 않았으므로, 브라우저로 받으면 실행이 차단될 수 있습니다.
+`v0.1.0`처럼 태그를 올리면 GitHub Actions가 테스트와 취약점 검사를 거쳐 실행 파일 4개와 `SHA256SUMS`를 릴리스에 올립니다. 로컬에서는 `./build.sh`로 같은 구성을 만듭니다.
 
-테스트는 로컬 가짜 IMAP 서버만 씁니다. 실제 계정이 필요 없습니다.
+## 알려진 한계
 
-MCP 클라이언트에는 빌드한 바이너리의 절대 경로를 `command`로 등록하고, 위 환경변수를 `env`로 넘기세요.
+- IMAP 라이브러리 [`go-imap`](https://github.com/emersion/go-imap) v2는 아직 베타입니다. 버전을 고정해 씁니다.
+- 휴지통 이동과 폴더 생성은 가짜 서버로만 시험했습니다. 조회, 저장, 읽음 표시, 이동은 실제 네이버 메일함에서 확인했습니다.
+- 네이버 메일은 JMAP이나 공개 메일 API를 제공하지 않아 IMAP을 씁니다(2026년 12월 확인).
 
 ## Python 판과의 차이
 
@@ -58,6 +138,6 @@ MCP 클라이언트에는 빌드한 바이너리의 절대 경로를 `command`�
 - 도구에 `readOnlyHint`/`destructiveHint` 주석이 있습니다. 정의되지 않은 인자는 거부합니다.
 - 날짜에 `KST` 같은 이름만 있는 시간대는 해석하지 못해 빈 문자열이 될 수 있습니다.
 
-## 라이선스
+## 출처와 라이선스
 
-MIT. 원저작권 고지는 `LICENSE`에 있습니다.
+[chanmuzi/naver-mail-mcp](https://github.com/chanmuzi/naver-mail-mcp)(MIT)를 바탕으로 Go로 다시 작성했습니다. MIT 라이선스이며 원저작자 표시는 [LICENSE](LICENSE)에 있습니다. 네이버와 관련 없는 비공식 프로젝트입니다.
