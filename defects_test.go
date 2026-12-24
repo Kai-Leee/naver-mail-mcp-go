@@ -8,7 +8,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -284,5 +286,39 @@ func TestMarkerWithoutAccountStillCounts(t *testing.T) {
 	old.Account = "b"
 	if (marker{savedIdentity: old}).matches(id) {
 		t.Error("another account's marker must not match")
+	}
+}
+
+func together(n int, call func(i int)) {
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { call(i) })
+	}
+	wg.Wait()
+}
+
+func TestConcurrentConfirmRunsOnce(t *testing.T) {
+	f := startFake(t, inbox(1))
+	token := preview(t, "move", []string{"1"}, "INBOX", korean)
+	together(8, func(int) { _, _ = organize("move", []string{"1"}, "INBOX", korean, false, token) })
+	if got := f.with("UID MOVE"); len(got) != 1 {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestConcurrentSavesKeepOneCopy(t *testing.T) {
+	_, root := saveFixture(t, map[int]*fakeMail{1: attachments("a", "a.txt")})
+	statuses := make([]any, 6)
+	together(len(statuses), func(i int) {
+		out, err := saveEmails([]string{"1"}, "INBOX", true)
+		if err != nil {
+			statuses[i] = err
+			return
+		}
+		statuses[i] = out["results"].([]map[string]any)[0]["status"]
+	})
+	entries, _ := os.ReadDir(root)
+	if len(entries) != 1 || slices.Contains(statuses, any("failed")) {
+		t.Fatalf("%d folders, %v", len(entries), statuses)
 	}
 }

@@ -287,6 +287,26 @@ func (s *session) saveOne(root string, identity savedIdentity, includeAttachment
 	return result, nil
 }
 
+// lockDirectory makes other saves wait, including those of other server processes,
+// so that two of them cannot both find a message missing and save it twice.
+func lockDirectory(path string) (unlock func() error, err error) {
+	directory, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		err = syscall.Flock(int(directory.Fd()), syscall.LOCK_EX)
+		if err != syscall.EINTR {
+			break
+		}
+	}
+	if err != nil {
+		directory.Close()
+		return nil, fmt.Errorf("Cannot lock the save directory: %w", err)
+	}
+	return directory.Close, nil
+}
+
 func saveEmails(values []string, folder string, includeAttachments bool) (map[string]any, error) {
 	if len(values) > maxSaveUIDs {
 		return nil, fmt.Errorf("uids must contain at most %d entries.", maxSaveUIDs)
@@ -303,6 +323,11 @@ func saveEmails(values []string, folder string, includeAttachments bool) (map[st
 	if err != nil {
 		return nil, err
 	}
+	unlock, err := lockDirectory(root)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	s, err := dial()
 	if err != nil {
 		return nil, err
