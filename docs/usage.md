@@ -38,17 +38,17 @@
 릴리스의 `SHA256SUMS`에 적힌 값과 비교합니다.
 
 ```sh
-gh release download --repo Kai-Leee/naver-mail-mcp-go --pattern SHA256SUMS --output -
+curl -fsSL https://github.com/Kai-Leee/naver-mail-mcp-go/releases/latest/download/SHA256SUMS
 shasum -a 256 ~/.local/bin/naver-mail-mcp-go   # Linux: sha256sum
 ```
 
 Windows는 `Get-FileHash "$env:LOCALAPPDATA\Programs\naver-mail-mcp\naver-mail-mcp-go.exe"`를 씁니다.
 
-실행 파일에는 Apple 공증이나 Windows 코드 서명이 없습니다. 브라우저로 받으면 실행이 차단될 수 있으니 README의 `gh` 명령으로 받거나 직접 빌드하세요.
+실행 파일에는 Apple 공증이나 Windows 코드 서명이 없습니다. 브라우저로 받으면 실행이 차단될 수 있으니 README의 `curl` 명령으로 받거나 직접 빌드하세요.
 
 ## 업데이트와 삭제
 
-업데이트는 README의 `gh release download` 명령을 다시 실행하고 대화를 새로 열면 됩니다. Windows에서는 실행 중인 파일을 바꿀 수 없으니 Claude와 Codex를 먼저 종료하세요.
+업데이트는 README의 `curl` 다운로드 명령을 다시 실행하고 대화를 새로 열면 됩니다. Windows에서는 실행 중인 파일을 바꿀 수 없으니 Claude와 Codex를 먼저 종료하세요.
 
 삭제할 때는 등록을 지우고, 설치한 파일과 보관한 비밀번호를 지웁니다.
 
