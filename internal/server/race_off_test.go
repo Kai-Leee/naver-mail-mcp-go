@@ -1,6 +1,6 @@
 //go:build !race
 
-package main
+package server
 
 import "time"
 

@@ -1,11 +1,10 @@
-// naver-mail-go is a stdio MCP server for Naver Mail over IMAP. It cannot send mail.
-package main
+// Package server is a stdio MCP server for Naver Mail over IMAP. It cannot send mail.
+package server
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"os"
 	"runtime/debug"
@@ -198,22 +197,22 @@ func newServer() *mcp.Server {
 	return server
 }
 
-func main() {
+// Run checks the settings and serves MCP over stdio until the client disconnects.
+func Run() error {
 	log.SetFlags(0)
 	log.SetPrefix("naver-mail-mcp - ")
 	if _, _, err := credentials(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	limit, err := maxMessageBytes()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return err
 	}
 	log.Printf("Starting Naver Mail MCP Server (organize=%t, max_message_bytes=%d)", isOrganize(), limit)
 	if err := newServer().Run(context.Background(), &mcp.StdioTransport{}); err != nil {
-		log.Fatal(redact(err))
+		return redact(err)
 	}
+	return nil
 }
 
 // version is the module version or VCS revision that the go command stamps into the binary.

@@ -5,13 +5,22 @@
 ## 빌드, 테스트, 배포
 
 ```sh
-go build -trimpath -o naver-mail-mcp-go .
+go build -trimpath -o naver-mail-mcp-go ./cmd/naver-mail-mcp-go
 go vet ./... && go test -race ./...
 ```
 
 `go.mod`가 Go 1.27.5를 지정하므로, 더 낮은 버전이 깔려 있으면 자동으로 받아 씁니다. 테스트는 로컬 가짜 IMAP 서버만 써서 실제 계정이 필요 없습니다.
 
 `v0.1.0`처럼 태그를 올리면 GitHub Actions가 테스트와 취약점 검사를 거쳐 실행 파일 6개와 `SHA256SUMS`를 릴리스에 올립니다. 로컬에서는 `./build.sh`로 같은 구성을 만듭니다.
+
+## 폴더 구조
+
+```text
+cmd/naver-mail-mcp-go/   실행 파일의 시작점
+internal/server/         MCP 도구, IMAP 연결, 메일 해석, 테스트
+docs/                    사용·개발 문서
+build.sh                 6개 환경용 실행 파일 만들기
+```
 
 ## 성능
 
