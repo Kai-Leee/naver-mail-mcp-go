@@ -29,7 +29,7 @@ CPU 종류는 명령이 알아서 고릅니다.
 **macOS / Linux**
 
 ```sh
-os=$(uname -s | tr A-Z a-z)
+os=$(uname -s | tr '[:upper:]' '[:lower:]')
 arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
 mkdir -p ~/.local/bin
 curl -fL -o ~/.local/bin/naver-mail-mcp-go "https://github.com/Kai-Leee/naver-mail-mcp-go/releases/latest/download/naver-mail-mcp-go-$os-$arch"

@@ -39,8 +39,10 @@
 
 ```sh
 curl -fsSL https://github.com/Kai-Leee/naver-mail-mcp-go/releases/latest/download/SHA256SUMS
-shasum -a 256 ~/.local/bin/naver-mail-mcp-go   # Linux: sha256sum
+shasum -a 256 ~/.local/bin/naver-mail-mcp-go
 ```
+
+`shasum`이 없는 Linux에서는 `sha256sum`을 씁니다.
 
 Windows는 `Get-FileHash "$env:LOCALAPPDATA\Programs\naver-mail-mcp\naver-mail-mcp-go.exe"`를 씁니다.
 
@@ -57,6 +59,24 @@ claude mcp remove -s user naver-mail
 claude mcp remove -s user naver-mail-organize
 codex mcp remove naver-mail
 codex mcp remove naver-mail-organize
-security delete-generic-password -s naver-mail-mcp   # macOS
-cmdkey /delete:naver-mail-mcp                        # Windows
+```
+
+보관한 비밀번호는 쓰는 환경의 명령 하나로 지웁니다.
+
+**macOS**
+
+```sh
+security delete-generic-password -s naver-mail-mcp
+```
+
+**Linux**
+
+```sh
+rm ~/.config/naver-mail-mcp/password
+```
+
+**Windows (PowerShell)**
+
+```powershell
+cmdkey /delete:naver-mail-mcp
 ```
